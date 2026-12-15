@@ -7,16 +7,17 @@ import os
 import json
 import datetime
 import tempfile
-from zoneinfo import ZoneInfo
 
 STATS_FILE   = os.environ.get("STATS_FILE", "stats.json")
 DAILY_TARGET = int(os.environ.get("DAILY_TARGET", "1000"))
-TZ           = ZoneInfo(os.environ.get("TZ", "America/Sao_Paulo"))
+# Offset fixo do fuso (Brasil = -3, sem horario de verao). Configuravel via UTC_OFFSET.
+UTC_OFFSET   = float(os.environ.get("UTC_OFFSET", "-3"))
+_TZ          = datetime.timezone(datetime.timedelta(hours=UTC_OFFSET))
 
 
 def now_local():
     """Hora no fuso configurado (naive, ja no fuso) — corte 00->00 confiavel."""
-    return datetime.datetime.now(TZ).replace(tzinfo=None)
+    return datetime.datetime.now(_TZ).replace(tzinfo=None)
 
 
 def _today():
