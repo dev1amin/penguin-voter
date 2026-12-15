@@ -1,0 +1,15 @@
+# segredos / estado / runtime — nunca versionar
+stats.json
+penguin_total.txt
+penguin_progress.txt
+penguin_votes.log
+penguin_watchdog.log
+penguin_watchdog_out.log
+penguin_watchdog_out.log.err
+*.log
+*.png
+__pycache__/
+*.pyc
+.venv/
+.claude/
+.env

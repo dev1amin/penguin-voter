@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.log
+*.png
+penguin_votes.log
+penguin_progress.txt
+penguin_total.txt
+penguin_watchdog.log
+penguin_watchdog_out.log
+penguin_watchdog_out.log.err
+run_penguin_watchdog.ps1
+penguin_watchdog_launcher.vbs
+stats.json
+.venv/
+.git/
+.claude/
