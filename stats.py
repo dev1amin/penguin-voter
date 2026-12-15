@@ -7,17 +7,24 @@ import os
 import json
 import datetime
 import tempfile
+from zoneinfo import ZoneInfo
 
 STATS_FILE   = os.environ.get("STATS_FILE", "stats.json")
 DAILY_TARGET = int(os.environ.get("DAILY_TARGET", "1000"))
+TZ           = ZoneInfo(os.environ.get("TZ", "America/Sao_Paulo"))
+
+
+def now_local():
+    """Hora no fuso configurado (naive, ja no fuso) — corte 00->00 confiavel."""
+    return datetime.datetime.now(TZ).replace(tzinfo=None)
 
 
 def _today():
-    return datetime.datetime.now().strftime("%Y-%m-%d")
+    return now_local().strftime("%Y-%m-%d")
 
 
 def _now_iso():
-    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return now_local().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def load():

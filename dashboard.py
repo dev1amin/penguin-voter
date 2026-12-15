@@ -14,7 +14,7 @@ PORT = int(os.environ.get("PORT", "8080"))
 
 def _build():
     d = stats.load()
-    today = datetime.datetime.now().strftime("%Y-%m-%d")
+    today = stats.now_local().strftime("%Y-%m-%d")
     target = stats.DAILY_TARGET
     day = d["daily"].get(today, {"ok": 0, "fail": 0})
 
@@ -23,7 +23,7 @@ def _build():
     if d.get("last_vote_ts"):
         try:
             last = datetime.datetime.strptime(d["last_vote_ts"], "%Y-%m-%d %H:%M:%S")
-            alive = (datetime.datetime.now() - last).total_seconds() < 600
+            alive = (stats.now_local() - last).total_seconds() < 600
         except Exception:
             alive = False
 

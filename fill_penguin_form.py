@@ -944,7 +944,7 @@ def _run_batch(browser, batch_num, cum_ok, cum_fail):
 
 
 def _seconds_until_midnight():
-    now = datetime.datetime.now()
+    now = stats.now_local()
     nxt = (now + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     return max(1, int((nxt - now).total_seconds()))
 
