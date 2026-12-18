@@ -816,36 +816,37 @@ def fill_and_submit(page, identity, index):
 
 
 def _wait_for_result(page):
-    """Retorna True SO quando a submissao confirma de verdade (tela/redirect de
-    agradecimento). Erro de validacao ou timeout => False (nao entrou)."""
-    for attempt in range(30):
+    """True SO quando a submissao confirma: URL vira /thanks|/complete, ou aparece
+    a tela de agradecimento. Erro de validacao ou timeout real => False.
+
+    IMPORTANTE: ao enviar, o form navega pro /thanks e o page.evaluate lanca
+    'Execution context was destroyed' — isso e o SINAL de sucesso, nao de falha.
+    Por isso: checa page.url PRIMEIRO (nao lanca) e, na excecao, ESPERA em vez de
+    desistir. (Era esse except->return que subcontava envios que de fato caiam.)"""
+    for attempt in range(40):
         try:
-            # Pegar apenas o texto visivel da pagina, nao o HTML/JSON escondido
-            visible_text = page.evaluate("""() => {
-                return document.body.innerText || '';
-            }""")
+            # URL primeiro — nao lanca durante navegacao
+            if "/thanks" in page.url or "/complete" in page.url:
+                logging.info("  [OK] Submissao CONFIRMADA (/thanks).")
+                return True
+
+            visible_text = page.evaluate("() => document.body.innerText || ''")
 
             if "ご応募ありがとう" in visible_text or "送信が完了" in visible_text:
                 logging.info("  [OK] Submissao CONFIRMADA (tela de agradecimento).")
-                page.wait_for_timeout(1500)
                 return True
 
-            # Checar se a URL mudou (algumas forms redirecionam)
-            if "/thanks" in page.url or "/complete" in page.url:
-                logging.info("  [OK] Submissao CONFIRMADA (redirect de agradecimento).")
-                page.wait_for_timeout(1500)
-                return True
-
-            # Erro de validacao visivel => nao enviou
-            if attempt >= 10 and ("未入力" in visible_text or "正しく入力" in visible_text):
+            # Erro de validacao visivel (so depois de dar tempo) => nao enviou
+            if attempt >= 12 and ("未入力" in visible_text or "正しく入力" in visible_text):
                 logging.warning("  [X] Form com erro de validacao — NAO enviado.")
                 return False
-
-            page.wait_for_timeout(1000)
         except Exception:
-            return False
+            # Contexto destruido = pagina navegando pro thank-you. Bom sinal: espera.
+            pass
 
-    logging.warning("  [X] Timeout sem tela de confirmacao — contando como NAO enviado.")
+        page.wait_for_timeout(1000)
+
+    logging.warning("  [X] Timeout sem confirmacao — contando como NAO enviado.")
     return False
 
 
