@@ -12,21 +12,27 @@ import logging
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [RUN] %(message)s")
 
+WORKERS = max(1, int(os.environ.get("WORKERS", "1")))
 
-def run_bot():
+
+def run_bot(wid):
     while True:
-        logging.info("iniciando o bot (fill_penguin_form.py)...")
+        logging.info(f"iniciando worker #{wid} (fill_penguin_form.py)...")
         try:
-            p = subprocess.Popen([sys.executable, "-u", "fill_penguin_form.py"])
+            env = {**os.environ, "WORKER_ID": str(wid)}
+            p = subprocess.Popen([sys.executable, "-u", "fill_penguin_form.py"], env=env)
             p.wait()
-            logging.warning(f"bot encerrou (code {p.returncode}); reiniciando em 10s")
+            logging.warning(f"worker #{wid} encerrou (code {p.returncode}); reiniciando em 10s")
         except Exception as e:
-            logging.error(f"erro ao rodar o bot: {e}; tento de novo em 10s")
+            logging.error(f"erro no worker #{wid}: {e}; tento de novo em 10s")
         time.sleep(10)
 
 
 if __name__ == "__main__":
-    threading.Thread(target=run_bot, daemon=True).start()
+    logging.info(f"subindo {WORKERS} worker(s) em paralelo")
+    for i in range(WORKERS):
+        threading.Thread(target=run_bot, args=(i,), daemon=True).start()
+        time.sleep(4)  # escalona o arranque pra nao baterem juntos no form
 
     from dashboard import app
     port = int(os.environ.get("PORT", "8080"))

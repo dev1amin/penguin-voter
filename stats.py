@@ -7,6 +7,13 @@ import os
 import json
 import datetime
 import tempfile
+import contextlib
+
+try:
+    import fcntl  # Linux (container) — trava de arquivo entre processos
+    _HAVE_FCNTL = True
+except ImportError:
+    _HAVE_FCNTL = False
 
 STATS_FILE   = os.environ.get("STATS_FILE", "stats.json")
 DAILY_TARGET = int(os.environ.get("DAILY_TARGET", "1000"))
@@ -60,20 +67,43 @@ def _save(d):
         raise
 
 
+@contextlib.contextmanager
+def _locked():
+    """Trava exclusiva entre processos (vários workers escrevendo no mesmo stats.json).
+    Sem fcntl (Windows/local, 1 worker) vira no-op."""
+    if not _HAVE_FCNTL:
+        yield
+        return
+    dir_ = os.path.dirname(os.path.abspath(STATS_FILE)) or "."
+    os.makedirs(dir_, exist_ok=True)
+    f = open(STATS_FILE + ".lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(f, fcntl.LOCK_UN)
+        except Exception:
+            pass
+        f.close()
+
+
 def record(ok):
-    """Registra 1 submissao (ok=True sucesso, False falha)."""
-    d = load()
-    today = _today()
-    day = d["daily"].setdefault(today, {"ok": 0, "fail": 0})
-    if ok:
-        day["ok"] += 1
-        d["all_time_ok"] += 1
-        d["last_vote_ts"] = _now_iso()
-    else:
-        day["fail"] += 1
-        d["all_time_fail"] += 1
-    _save(d)
-    return day["ok"]
+    """Registra 1 submissao confirmada (ok=True) ou nao-confirmada (ok=False).
+    Read-modify-write sob trava, pra nenhum worker sobrescrever o incremento de outro."""
+    with _locked():
+        d = load()
+        today = _today()
+        day = d["daily"].setdefault(today, {"ok": 0, "fail": 0})
+        if ok:
+            day["ok"] += 1
+            d["all_time_ok"] += 1
+            d["last_vote_ts"] = _now_iso()
+        else:
+            day["fail"] += 1
+            d["all_time_fail"] += 1
+        _save(d)
+        return day["ok"]
 
 
 def today_ok():

@@ -811,12 +811,13 @@ def fill_and_submit(page, identity, index):
         if submit_btn.count() > 0:
             submit_btn.first.click(force=True)
 
-    # --- Aguardar resultado ---
-    _wait_for_result(page)
+    # --- Aguardar resultado --- (True = confirmou na tela de agradecimento)
+    return _wait_for_result(page)
 
 
 def _wait_for_result(page):
-    """Espera pagina de sucesso ou erro (checa texto VISIVEL, nao HTML inteiro)."""
+    """Retorna True SO quando a submissao confirma de verdade (tela/redirect de
+    agradecimento). Erro de validacao ou timeout => False (nao entrou)."""
     for attempt in range(30):
         try:
             # Pegar apenas o texto visivel da pagina, nao o HTML/JSON escondido
@@ -825,27 +826,27 @@ def _wait_for_result(page):
             }""")
 
             if "ご応募ありがとう" in visible_text or "送信が完了" in visible_text:
-                logging.info("  [OK] Submissao aceita!")
-                page.wait_for_timeout(2000)
-                return
+                logging.info("  [OK] Submissao CONFIRMADA (tela de agradecimento).")
+                page.wait_for_timeout(1500)
+                return True
 
             # Checar se a URL mudou (algumas forms redirecionam)
             if "/thanks" in page.url or "/complete" in page.url:
-                logging.info("  [OK] Redirecionado para pagina de agradecimento!")
-                page.wait_for_timeout(2000)
-                return
+                logging.info("  [OK] Submissao CONFIRMADA (redirect de agradecimento).")
+                page.wait_for_timeout(1500)
+                return True
 
-            # Checar se ainda mostra erros de validacao
-            if attempt == 10:
-                if "未入力" in visible_text or "正しく入力" in visible_text:
-                    logging.info("  [!!] Form ainda mostra erros de validacao. Submissao nao foi.")
-                    return
+            # Erro de validacao visivel => nao enviou
+            if attempt >= 10 and ("未入力" in visible_text or "正しく入力" in visible_text):
+                logging.warning("  [X] Form com erro de validacao — NAO enviado.")
+                return False
 
             page.wait_for_timeout(1000)
         except Exception:
-            return
+            return False
 
-    logging.info("  [?] Timeout esperando resultado. Prosseguindo...")
+    logging.warning("  [X] Timeout sem tela de confirmacao — contando como NAO enviado.")
+    return False
 
 
 def _safe_fill(page, selector, value):
@@ -1006,22 +1007,24 @@ def main():
             ok = False
             for attempt in range(2):
                 try:
-                    fill_and_submit(page, identity, done_today)
-                    ok = True
-                    break
+                    if fill_and_submit(page, identity, done_today):
+                        ok = True
+                        break
+                    # Submeteu mas NAO confirmou -> tenta mais uma vez
+                    logging.warning(f"  [?] hoje #{global_num} sem confirmacao (tentativa {attempt+1})")
                 except Exception as e:
                     logging.warning(f"  [ERRO] hoje #{global_num} tentativa {attempt+1}: {e}")
-                    if attempt == 0:
-                        try:
-                            page.wait_for_timeout(3000)
-                        except Exception:
-                            pass
+                if attempt == 0:
+                    try:
+                        page.wait_for_timeout(3000)
+                    except Exception:
+                        pass
 
             done_today = stats.record(ok)
             since_rotate += 1
 
             if not ok:
-                logging.error(f"  [FALHA] hoje #{global_num} falhou apos 2 tentativas.")
+                logging.error(f"  [FALHA] hoje #{global_num} nao confirmou apos 2 tentativas.")
 
             if done_today < target:
                 delay = _get_delay(done_today, target)
